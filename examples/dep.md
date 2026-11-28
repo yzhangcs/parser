@@ -65,3 +65,20 @@ python -u -m supar.cmds.dep.crf2o evaluate -d 0 -p dep-crf2o-en --data ptb/test.
 `--tree` and `--proj` ensure that the output trees are well-formed and projective, respectively.
 
 The commands for training and evaluating Chinese models are similar, except that you need to specify `--punct` to include punctuation.
+
+### CPU inference with a native LSTM
+
+For a trained bidirectional LSTM parser, prepare the encoder once before
+serving requests. The native LSTM uses the trained cell parameters and accepts
+the same packed sequences. Measure setup and prediction time on your workload.
+
+```python
+from supar import Parser
+
+parser = Parser.load('dep-biaffine-en')
+parser.model.cpu().eval()
+parser.model.encoder = parser.model.encoder.to_inference_lstm()
+```
+
+Use the original parser for training and saving SuPar checkpoints. The native
+encoder uses PyTorch's parameter names and training-time dropout behavior.

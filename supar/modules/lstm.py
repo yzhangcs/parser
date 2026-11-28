@@ -162,6 +162,26 @@ class VariationalLSTM(nn.Module):
             else:
                 nn.init.zeros_(param)
 
+    def to_inference_lstm(self) -> nn.LSTM:
+        """Build a native evaluation LSTM sharing this encoder's trained parameters.
+
+        Call once after loading the model and switching it to evaluation mode.
+        The native module has different state-dict keys and does not implement
+        variational dropout for training.
+        """
+        if self.training:
+            raise RuntimeError("Switch the encoder to eval mode before conversion.")
+        if not self.bidirectional:
+            raise ValueError("Only bidirectional encoders are supported.")
+        layer = nn.LSTM(self.input_size, self.hidden_size, self.num_layers,
+                        bidirectional=True, device='meta')
+        for suffix, cells in (('', self.f_cells), ('_reverse', self.b_cells)):
+            for i, cell in enumerate(cells):
+                for name, parameter in cell.named_parameters():
+                    setattr(layer, f'{name}_l{i}{suffix}', parameter)
+        layer.flatten_parameters()
+        return layer.eval()
+
     def permute_hidden(
         self,
         hx: Tuple[torch.Tensor, torch.Tensor],
